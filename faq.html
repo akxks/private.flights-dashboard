@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en" style="visibility: hidden;">
+<!-- Immediate auth check inline script -->
+<script>
+    // Check for login redirection to avoid loops
+    const isLoginRedirect = document.referrer.includes('login');
+
+    // Only redirect if no token AND not coming from login page
+    if (!localStorage.getItem("token") &&
+        !window.location.pathname.includes("login") &&
+        !window.location.pathname.includes("register") &&
+        !isLoginRedirect) {
+        window.location.href = "/login.html";
+    } else {
+        // Coming from login or has token - make page visible
+        document.documentElement.style.visibility = "visible";
+    }
+</script>
+
+<head>
+    <!-- Auth Check - MUST be first for instant redirect -->
+    <script src="assets/js/auth-check.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAQ | Private Flights Operator</title>
+    <meta name="description" content="Frequently Asked Questions for Private Flights operators">
+    <meta name="robots" content="noindex, follow">
+
+    <!-- Auth Check - Must load first -->
+
+    <!-- DNS Prefetch and Preconnect -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+    <link rel="dns-prefetch" href="https://unpkg.com">
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="dns-prefetch" href="https://api.private.flights">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://api.private.flights" crossorigin>
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="assets/favicon/favicon.ico" type="image/x-icon">
+
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Feather Icons -->
+    <script src="https://unpkg.com/feather-icons" defer></script>
+
+    <!-- Core CSS -->
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+
+    <style>
+        /* Prevent FOUC (Flash of Unstyled Content) */
+        html {
+            background-color: #fff;
+            visibility: hidden;
+        }
+
+        .faq-section {
+            margin-bottom: 3rem;
+        }
+
+        .faq-category {
+            margin-bottom: 2.5rem;
+        }
+
+        .faq-category-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 1.75rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--color-primary);
+        }
+
+        .faq-item {
+            margin-bottom: 1.25rem;
+            border-radius: 0.5rem;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .faq-question {
+            padding: 1.5rem;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 1.05rem;
+            color: var(--text-primary);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: background-color 0.3s ease;
+            line-height: 1.5;
+        }
+
+        .faq-question:hover {
+            background-color: var(--bg-hover);
+        }
+
+        .faq-question i {
+            transition: transform 0.3s ease;
+            color: var(--color-primary);
+            flex-shrink: 0;
+            margin-left: 1rem;
+        }
+
+        .faq-question.active i {
+            transform: rotate(180deg);
+        }
+
+        .faq-answer {
+            padding: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease, padding 0.3s ease;
+            color: var(--text-secondary);
+            border-top: 0 solid var(--border-color);
+            font-weight: 400;
+        }
+
+        .faq-answer.active {
+            padding: 0 1.5rem 1.5rem 1.5rem;
+            max-height: 500px;
+            border-top-width: 1px;
+        }
+
+        .faq-answer p {
+            margin-bottom: 1rem;
+            line-height: 1.7;
+            font-size: 1rem;
+        }
+
+        .faq-answer p:last-child {
+            margin-bottom: 0;
+        }
+
+        .faq-answer ul {
+            margin-bottom: 1rem;
+            padding-left: 1.5rem;
+        }
+
+        .faq-answer ul li {
+            margin-bottom: 0.75rem;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="dashboard-wrapper">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <img src="assets/img/logo.png" alt="Private Flights Logo" class="logo"
+                    style="width: 70%; height: auto;">
+            </div>
+
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a href="index" class="nav-link">
+                        <i data-feather="home"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="aircraft" class="nav-link">
+                        <i data-feather="airplay"></i>
+                        <span>Aircraft</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="flights" class="nav-link">
+                        <i data-feather="navigation"></i>
+                        <span>Add Flight</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="listings" class="nav-link">
+                        <i data-feather="list"></i>
+                        <span>Listings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="bookings" class="nav-link">
+                        <i data-feather="calendar"></i>
+                        <span>Bookings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="ratings" class="nav-link">
+                        <i data-feather="star"></i>
+                        <span>Ratings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="financials" class="nav-link">
+                        <i data-feather="dollar-sign"></i>
+                        <span>Financials</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="metrics" class="nav-link">
+                        <i data-feather="bar-chart-2"></i>
+                        <span>Analytics</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="documents" class="nav-link">
+                        <i data-feather="file-text"></i>
+                        <span>Documents</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="faq" class="nav-link active">
+                        <i data-feather="help-circle"></i>
+                        <span>FAQ</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="contact" class="nav-link">
+                        <i data-feather="mail"></i>
+                        <span>Contact Us</span>
+                    </a>
+                </li>
+
+                <div class="sidebar-divider"></div>
+
+                <li class="nav-item">
+                    <a href="#" class="nav-link" id="logout-button">
+                        <i data-feather="log-out"></i>
+                        <span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <p class="small text-muted text-center p-2">
+                    &copy; 2024 Private Flights Ltd.<br>
+                    <a href="../terms" class="text-muted">Terms of Service</a>
+                </p>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Navigation Bar -->
+            <nav class="topbar">
+                <div class="d-flex align-items-center">
+                    <button id="sidebar-toggle" class="sidebar-toggle">
+                        <i data-feather="menu"></i>
+                    </button>
+                    <h2 class="mb-0 ml-3 d-none-sm">Frequently Asked Questions</h2>
+                </div>
+
+                <div class="d-flex align-items-center">
+                    <button id="theme-toggle" class="theme-toggle mr-3">
+                        <i data-feather="moon"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-primary" id="operator-menu">
+                            <span id="operator-name">Loading...</span>
+                        </button>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Content Area -->
+            <div class="content-wrapper">
+                <div class="row mb-4">
+                    <div class="col">
+                        <h1 class="mb-1">Frequently Asked Questions</h1>
+                        <p class="text-muted">Find answers to common questions about operating on our platform</p>
+                    </div>
+                </div>
+
+                <!-- FAQ Container -->
+                <div class="faq-section">
+                    <!-- Booking & Operations -->
+                    <div class="faq-category">
+                        <h2 class="faq-category-title">Booking & Operations</h2>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How close to departure time can clients book one of our flights?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Clients can book flights through our platform up to 2-3 hours before the scheduled
+                                    departure time. This gives you sufficient time to prepare for the flight while
+                                    maximizing your booking opportunities. </p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How far in advance can clients book our aircraft?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Clients can book up to 6 months in advance or more. You'll receive immediate
+                                    notification of any booking requests.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How do empty leg listings work?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Empty leg listings that aren't booked are automatically deleted from the system after
+                                    the departure date passes. We recommend regularly adding new empty legs to maximize
+                                    booking opportunities. Our system makes this process simple. We also may fetch your
+                                    flights in the backend if you've provided us with any specific links, calendars,
+                                    files, or API services. </p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How do we update our aircraft availability?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>You can update availability in real-time through our operator portal. We recommend
+                                    keeping this information current to avoid booking conflicts. You may also use the
+                                    Slack Commands in our Slack Channel, if you want an alternative to this website.
+                                    Please let us know and we will tell you how to use it. </p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>Do you arrange ground transportation?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Yes, we handle all chauffeur and ground transportation arrangements directly with
+                                    clients. You simply need to provide us with your handling agent's name and details.
+                                    We'll coordinate planeside car service and all other ground logistics so you don't
+                                    have to worry about it.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How are emergency situations handled?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>In case of any emergency situation, we provide 24/7 contact support. Contact us
+                                    immediately if an issue arises and we'll help coordinate with the client.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Payments & Pricing -->
+                    <div class="faq-category">
+                        <h2 class="faq-category-title">Payments & Pricing (Stripe)</h2>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How do payments work?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We use Stripe Connect for all payments, allowing for instant payouts. This ensures
+                                    you receive your funds without delay. Our customer books through us, we get the
+                                    payment with their commission, and we pay out to you the full cost of the flight
+                                    immediately. We take chargebacks, fraud seriously and we communicate with operators
+                                    if anything happens.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>What is your cancellation policy?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We operate on a strict no-cancellation, no-refund policy. This protects operators
+                                    from last-minute cancellations and revenue loss. We handle any attempted chargebacks
+                                    very strictly.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How does pricing work?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>You set your normal price for the flights, and then we apply our markup for our
+                                    services.
+                                    This industry-standard approach ensures transparency while allowing you to maintain
+                                    your desired profit margins.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>What are the payment terms and when do I receive funds?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Customers pay the full amount at booking confirmation. We receive it on Stripe
+                                    connect where you are also registered, you are paid out for the full booking and we
+                                    take our own profit.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Security & Verification -->
+                    <div class="faq-category">
+                        <h2 class="faq-category-title">Security & Verification</h2>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How do you protect against fraudulent bookings?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We implement multiple security measures including Stripe fraud detection,
+                                    comprehensive identity verification, and Checkr background checks on all clients.
+                                    We'll share all verification details with you before flight confirmation.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>What background checks do you perform on clients?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We conduct thorough background checks through Checkr on all clients before bookings
+                                    are confirmed. We verify identity, payment methods, and screen for any concerning
+                                    history. All relevant information is shared with operators for complete
+                                    transparency.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>What security measures are in place for high-value bookings?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Beyond our standard verification processes, we implement additional security measures
+                                    for high-value bookings, including enhanced verification calls and direct
+                                    coordination with your security team if needed.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How do you ensure data security?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We protect all operator and client data 24/7 in compliance with GDPR regulations.
+                                    Your information is stored securely on AWS servers with encryption protocols in
+                                    place, including encrypted passwords. You can request account deletion at any time
+                                    in accordance with data protection laws.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Platform & Support -->
+                    <div class="faq-category">
+                        <h2 class="faq-category-title">Platform & Support</h2>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>What information do we need to provide about our aircraft?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We need detailed specifications, available amenities, home base location, and typical
+                                    operating regions. Aircraft images can be sent directly to us when you contact us
+                                    initially.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>What support do you provide for operators?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We provide 24/7 operational support. As a startup, we're committed to building strong
+                                    relationships with our operators and working closely together to ensure mutual
+                                    success.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>What information do clients see about our company?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Clients only see your company name, email, and website. We maintain privacy around
+                                    your detailed operational information until a booking is confirmed.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How do you handle special requests from clients?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We manage all special requests directly with clients first, then coordinate with you
+                                    to determine feasibility. This saves you time by filtering requests to only those
+                                    you can accommodate.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How do you market and promote operators?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>We actively market through our app and website, and work with influencers and
+                                    affiliates around the clock to bring high-net-worth clients to our platform. This
+                                    marketing approach provides operators with access to premium clients without having
+                                    to invest in their own marketing campaigns.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Legal & Compliance -->
+                    <div class="faq-category">
+                        <h2 class="faq-category-title">Legal & Compliance</h2>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>What about insurance and liability?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Private Flights operates purely as a broker connecting clients with operators. We do
+                                    not provide insurance coverage and are not liable for operational aspects of
+                                    flights. As the operator, you maintain your own insurance policies and liability
+                                    coverage as required by regulations.</p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item">
+                            <div class="faq-question">
+                                <span>How does the booking process work?</span>
+                                <i data-feather="chevron-down"></i>
+                            </div>
+                            <div class="faq-answer">
+                                <p>Customer makes a booking request through our platform. We do a background check, we
+                                    receive their payments through Stripe. We send you an API post to your services, if
+                                    your operator company has no API you can view the notification here, and we will
+                                    also message you and email you.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Core JS -->
+    <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.12.26/bundle/libphonenumber-max.js" defer></script>
+    <script src="/assets/js/utils/phone-number.js" defer></script>
+    <script src="/assets/js/runtime-config.js"></script>
+    <script src="assets/js/dashboard.js" defer></script>
+    <script src="assets/js/api-service.js" defer></script>
+
+    <script>
+        // Set loading state immediately
+        document.documentElement.classList.add('page-loading');
+
+        // Mark as loaded when everything is ready
+        window.addEventListener('load', function () {
+            setTimeout(function () {
+                document.documentElement.classList.add('page-loaded');
+                document.documentElement.style.visibility = 'visible';
+            }, 80);
+            // Fallback to ensure page visibility for authenticated users
+            if (localStorage.getItem('token')) {
+                setTimeout(function () {
+                    document.documentElement.style.visibility = 'visible';
+                }, 800);
+            }
+        });
+
+        // Fallback to ensure page eventually becomes visible
+        setTimeout(function () {
+            document.documentElement.style.visibility = 'visible';
+        }, 1000);
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // Replace feather icons
+            feather.replace();
+
+            // FAQ accordion functionality
+            const faqQuestions = document.querySelectorAll('.faq-question');
+
+            faqQuestions.forEach(question => {
+                question.addEventListener('click', () => {
+                    const answer = question.nextElementSibling;
+                    const isActive = question.classList.contains('active');
+
+                    // Close all questions
+                    faqQuestions.forEach(q => {
+                        q.classList.remove('active');
+                        q.nextElementSibling.classList.remove('active');
+                    });
+
+                    // Toggle current question
+                    if (!isActive) {
+                        question.classList.add('active');
+                        answer.classList.add('active');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+
+</html>

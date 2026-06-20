@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en" style="visibility: hidden;">
+<!-- Immediate auth check inline script -->
+<script>
+    // Check for login redirection to avoid loops
+    const isLoginRedirect = document.referrer.includes('login');
+    
+    // Only redirect if no token AND not coming from login page
+    if (!localStorage.getItem("token") && 
+        !window.location.pathname.includes("login") && 
+        !window.location.pathname.includes("register") &&
+        !isLoginRedirect) {
+        window.location.href = "/login.html";
+    } else {
+        // Coming from login or has token - make page visible
+        document.documentElement.style.visibility = "visible";
+    }
+</script>
+
+<head>
+    <!-- Auth Check - MUST be first for instant redirect -->
+    <script src="assets/js/auth-check.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, follow">
+    <title>Aircraft Management | Private Flights Operator</title>
+    <meta name="description" content="Private Flights operator dashboard - manage your aircraft fleet">
+
+    <!-- Auth Check - Must load first -->
+
+    <!-- DNS Prefetch and Preconnect -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+    <link rel="dns-prefetch" href="https://unpkg.com">
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="dns-prefetch" href="https://api.private.flights">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://api.private.flights" crossorigin>
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="assets/favicon/favicon.ico" type="image/x-icon">
+
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Feather Icons -->
+    <script src="https://unpkg.com/feather-icons" defer></script>
+
+    <!-- Core CSS -->
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+
+    <style>
+        /* Prevent FOUC (Flash of Unstyled Content) */
+        html {
+            background-color: #fff;
+            visibility: hidden;
+        }
+
+        /* Tabs styles */
+        .tab-container {
+            margin-bottom: 1.5rem;
+        }
+
+        .tab-buttons {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 1.5rem;
+        }
+
+        .tab-button {
+            padding: 0.75rem 1.25rem;
+            border: none;
+            background: none;
+            font-weight: 500;
+            color: var(--text-muted);
+            cursor: pointer;
+            position: relative;
+            transition: color 0.2s ease;
+        }
+
+        .tab-button:after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background-color: var(--primary);
+            transform: scaleX(0);
+            transition: transform 0.2s ease;
+        }
+
+        .tab-button.active {
+            color: var(--primary);
+        }
+
+        .tab-button.active:after {
+            transform: scaleX(1);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Badge Style */
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            line-height: 1;
+            text-align: center;
+            white-space: nowrap;
+            vertical-align: baseline;
+            border-radius: 0.25rem;
+        }
+
+        .badge-success {
+            background-color: var(--success-light);
+            color: var(--success);
+        }
+
+        .badge-warning {
+            background-color: var(--warning-light);
+            color: var(--warning);
+        }
+
+        .badge-info {
+            background-color: var(--info-light);
+            color: var(--info);
+        }
+
+        /* Aircraft Filter */
+        .aircraft-filter {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .aircraft-filter .form-group {
+            flex: 1;
+            min-width: 150px;
+            margin-bottom: 0;
+        }
+
+        /* Fleet Stats */
+        .fleet-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background-color: var(--bg-card);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .stat-icon {
+            align-self: flex-end;
+            margin-top: -2.5rem;
+            color: var(--primary-light);
+            opacity: 0.7;
+        }
+
+        /* Standardized Aircraft Card Styling */
+        .aircraft-card {
+            height: 500px !important;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            margin-bottom: 1rem;
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+        }
+
+        .aircraft-catalog-card {
+            height: 520px !important;
+        }
+
+        #aircraft-container,
+        #catalog-container {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        #aircraft-container>[class^="col"],
+        #catalog-container>[class^="col"] {
+            padding-right: 0.75rem;
+            padding-left: 0.75rem;
+            margin-bottom: 1.5rem;
+            display: flex !important;
+        }
+
+        #aircraft-container>[class^="col"] {
+            flex: 0 0 calc(25% - 1rem) !important;
+            /* Make fleet cards a bit wider */
+        }
+
+        #catalog-container>[class^="col"] {
+            flex: 0 0 calc(25% - 1.5rem) !important;
+        }
+
+        .aircraft-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow);
+        }
+
+        .aircraft-image {
+            height: 200px !important;
+            width: 100% !important;
+            overflow: hidden;
+            background-color: var(--bg-secondary);
+            position: relative;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            flex-shrink: 0 !important;
+        }
+
+        .aircraft-image img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            object-position: center !important;
+            transition: transform 0.3s ease;
+        }
+
+        .aircraft-card:hover .aircraft-image img {
+            transform: scale(1.05);
+        }
+
+        /* Media queries for responsiveness */
+        @media (max-width: 992px) {
+
+            #aircraft-container>[class^="col"],
+            #catalog-container>[class^="col"] {
+                flex: 0 0 calc(33.33% - 1.5rem) !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+
+            #aircraft-container>[class^="col"],
+            #catalog-container>[class^="col"] {
+                flex: 0 0 calc(50% - 1.5rem) !important;
+            }
+        }
+
+        @media (max-width: 576px) {
+
+            #aircraft-container>[class^="col"],
+            #catalog-container>[class^="col"] {
+                flex: 0 0 100% !important;
+            }
+        }
+
+        .aircraft-type-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            background-color: white !important;
+            color: #000000 !important;
+            /* Black text in both light and dark mode */
+            z-index: 2;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            border: none;
+        }
+
+        .in-fleet-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1;
+            background-color: white !important;
+            color: black !important;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            font-weight: 600;
+            opacity: 1 !important;
+        }
+
+        .aircraft-details {
+            padding: 1.25rem;
+            flex: 1 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+
+        .aircraft-title {
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .aircraft-specs {
+            margin-bottom: 1rem;
+        }
+
+        .aircraft-specs li {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+        }
+
+        .aircraft-specs li span:first-child {
+            color: var(--text-muted);
+        }
+
+        .aircraft-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: auto;
+        }
+
+        .aircraft-detail-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        .aircraft-detail-content {
+            background-color: var(--bg-card);
+            border-radius: 0.5rem;
+            width: 100%;
+            max-width: 900px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .aircraft-detail-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .aircraft-detail-body {
+            padding: 1.5rem;
+        }
+
+        .aircraft-detail-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+        }
+
+        .aircraft-detail-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: color 0.2s ease;
+        }
+
+        .aircraft-detail-close:hover {
+            color: var(--text-primary);
+        }
+
+        /* Aircraft Gallery */
+        .aircraft-gallery {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .gallery-item {
+            width: calc(33.333% - 0.667rem);
+            height: 120px;
+            border-radius: 0.25rem;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .gallery-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .gallery-item:hover img {
+            transform: scale(1.05);
+        }
+
+        /* Catalog Gallery */
+        #catalog-detail-gallery {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        #catalog-detail-gallery .gallery-item {
+            width: 48%;
+            height: auto;
+            margin-bottom: 1rem;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+            position: relative;
+            cursor: default;
+        }
+
+        #catalog-detail-gallery .gallery-item img {
+            width: 100%;
+            height: auto;
+            object-fit: cover;
+            aspect-ratio: 16/9;
+            transition: none;
+        }
+
+        #catalog-detail-gallery .gallery-item:hover img {
+            transform: none;
+        }
+
+        .image-label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 5px 10px;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+
+        .amenities-list {
+            margin-top: 1.5rem;
+        }
+
+        .amenities-category {
+            margin-bottom: 1.5rem;
+        }
+
+        .amenities-category h4 {
+            margin-bottom: 0.75rem;
+            font-size: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+        }
+
+        .amenities-category h4 i {
+            margin-right: 0.5rem;
+        }
+
+        .amenities-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .amenity-item {
+            padding: 0.35rem 0.75rem;
+            background-color: var(--bg-secondary);
+            border-radius: 2rem;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        /* Cursor pointer for clickable items */
+        .cursor-pointer {
+            cursor: pointer;
+        }
+
+        /* Lazy loading skeleton */
+        .image-skeleton {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--bg-secondary) 25%, var(--bg-card) 50%, var(--bg-secondary) 75%);
+            background-size: 200% 100%;
+            animation: loading-skeleton 1.5s infinite;
+            z-index: 0;
+        }
+
+        .lazy-image {
+            position: relative;
+            z-index: 1;
+        }
+
+        @keyframes loading-skeleton {
+            0% {
+                background-position: 100% 0;
+            }
+
+            100% {
+                background-position: -100% 0;
+            }
+        }
+
+        /* Catalog count indicator */
+        .catalog-count-indicator {
+            padding: 0.5rem 1rem;
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            text-align: left;
+            width: 100%;
+            margin: 0.5rem 0.75rem 1rem;
+        }
+
+        .catalog-count-indicator strong {
+            color: var(--primary);
+        }
+
+        .section-title {
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 1.1rem;
+        }
+
+        /* Fleet Overview Section */
+        .fleet-overview {
+            margin-bottom: 2rem;
+        }
+
+        .fleet-overview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .fleet-category {
+            background-color: var(--bg-card);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .fleet-category-name {
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+        }
+
+        .fleet-category-count {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--primary);
+        }
+
+        .fleet-category-icon {
+            margin-bottom: 0.5rem;
+            color: var(--primary-light);
+        }
+
+        @media (max-width: 767.98px) {
+
+            #aircraft-container,
+            #catalog-container {
+                gap: 1rem;
+            }
+
+            .aircraft-card {
+                margin-bottom: 0.5rem;
+            }
+
+            .aircraft-details {
+                padding: 1rem;
+            }
+        }
+
+        @media (max-width: 575px) {
+            .gallery-item {
+                width: 100%;
+            }
+        }
+
+        /* Detail page image and description */
+        .detail-image-container {
+            margin-left: 20px;
+            width: 320px;
+            height: 240px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .detail-image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .detail-description {
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .specs-container {
+            display: flex;
+            margin-bottom: 1.5rem;
+        }
+
+        .specs-wide {
+            flex: 1;
+        }
+
+        .specs-wide li {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(120, 130, 140, 0.13);
+        }
+
+        .specs-wide li span:first-child {
+            color: #818894;
+            font-weight: 500;
+        }
+
+        .specs-wide .spec-value {
+            margin-left: 15px;
+            text-align: right;
+        }
+
+        /* New Catalog Detail Modal Styles */
+        .catalog-hero-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            background-color: var(--bg-secondary);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        @media (min-width: 768px) {
+            .catalog-hero-section {
+                flex-direction: row;
+                align-items: stretch;
+            }
+        }
+
+        .catalog-hero-image {
+            position: relative;
+            flex: 1;
+            min-height: 250px;
+            overflow: hidden;
+        }
+
+        .hero-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .aircraft-type-banner {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background-color: white !important;
+            color: #000000 !important;
+            /* Black text in both light and dark mode */
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .catalog-hero-specs {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .specs-title {
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+            font-size: 1.1rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        .quick-specs {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+
+        .quick-specs li {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .spec-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+            background-color: var(--primary-light);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .spec-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .spec-value {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--text-primary);
+        }
+
+        .spec-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .catalog-modal-gallery {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+
+        .gallery-card {
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+            background-color: var(--bg-secondary);
+            transition: transform 0.2s ease;
+        }
+
+        .gallery-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow);
+        }
+
+        .gallery-image {
+            width: 100%;
+            height: 200px;
+            overflow: hidden;
+        }
+
+        .gallery-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .gallery-card:hover .gallery-image img {
+            transform: scale(1.05);
+        }
+
+        .gallery-label {
+            padding: 10px 16px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+        }
+
+        .add-to-fleet-btn {
+            background-color: #0d6efd !important;
+            /* Bootstrap primary blue color */
+            border: none;
+            padding: 10px 24px;
+            font-weight: 600;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            color: white !important;
+        }
+
+        .add-to-fleet-btn:hover {
+            background-color: #0b5ed7 !important;
+            /* Slightly darker blue */
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+            color: white !important;
+        }
+
+        .add-to-fleet-btn:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .add-to-fleet-btn i {
+            transform: scale(0.5);
+            margin-right: 4px !important;
+        }
+
+        .gap-2 {
+            gap: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="dashboard-wrapper">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <img src="assets/img/logo.png" alt="Private Flights Logo" class="logo"
+                    style="width: 70%; height: auto;">
+            </div>
+
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a href="index" class="nav-link">
+                        <i data-feather="home"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="aircraft" class="nav-link active">
+                        <i data-feather="airplay"></i>
+                        <span>Aircraft</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="flights" class="nav-link">
+                        <i data-feather="navigation"></i>
+                        <span>Add Flight</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="listings" class="nav-link">
+                        <i data-feather="list"></i>
+                        <span>Listings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="bookings" class="nav-link">
+                        <i data-feather="calendar"></i>
+                        <span>Bookings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="ratings" class="nav-link">
+                        <i data-feather="star"></i>
+                        <span>Ratings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="financials" class="nav-link">
+                        <i data-feather="dollar-sign"></i>
+                        <span>Financials</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="metrics" class="nav-link">
+                        <i data-feather="bar-chart-2"></i>
+                        <span>Analytics</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="documents" class="nav-link">
+                        <i data-feather="file-text"></i>
+                        <span>Documents</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="faq" class="nav-link">
+                        <i data-feather="help-circle"></i>
+                        <span>FAQ</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="contact" class="nav-link">
+                        <i data-feather="mail"></i>
+                        <span>Contact Us</span>
+                    </a>
+                </li>
+
+                <div class="sidebar-divider"></div>
+
+                <li class="nav-item">
+                    <a href="#" class="nav-link" id="logout-button">
+                        <i data-feather="log-out"></i>
+                        <span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <p class="small text-muted text-center p-2">
+                    &copy; 2024 Private Flights Ltd.<br>
+                    <a href="../terms" class="text-muted">Terms of Service</a>
+                </p>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Navigation Bar -->
+            <nav class="topbar">
+                <div class="d-flex align-items-center">
+                    <button id="sidebar-toggle" class="sidebar-toggle">
+                        <i data-feather="menu"></i>
+                    </button>
+                    <h2 class="mb-0 ml-3 d-none-sm">Aircraft Management</h2>
+                </div>
+
+                <div class="d-flex align-items-center">
+                    <button id="theme-toggle" class="theme-toggle mr-3">
+                        <i data-feather="moon"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-primary" id="operator-menu">
+                            <span id="operator-name">Loading...</span>
+                        </button>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Content Area -->
+            <div class="content-wrapper">
+                <div class="row">
+                    <div class="col-12 grid-margin">
+                        <div class="card main-card">
+                            <div class="card-body" style="padding-top: 30px;">
+                                <h4 class="card-title page-title">Aircraft Management</h4>
+                                <p class="mb-4">Manage your fleet of aircraft and browse the available aircraft
+                                    catalog.<br>
+                                    <small class="text-muted">The system may add aircraft to your fleet. If
+                                        you notice any discrepancies, please report them to our support team.</small>
+                                </p>
+
+                                <!-- Tab Container -->
+                                <div class="tab-container">
+                                    <div class="tab-buttons">
+                                        <button class="tab-button active" data-tab="fleet-tab">
+                                            <i data-feather="layers" class="mr-1"></i> My Fleet
+                                        </button>
+                                        <button class="tab-button" data-tab="catalog-tab">
+                                            <i data-feather="plus-circle" class="mr-1"></i> Add Aircraft
+                                        </button>
+                                    </div>
+
+                                    <!-- Fleet Tab Content -->
+                                    <div class="tab-content active" id="fleet-tab">
+                                        <!-- Fleet Stats -->
+                                        <div class="fleet-stats">
+                                            <div class="stat-card">
+                                                <div class="stat-value" id="total-aircraft">0</div>
+                                                <div class="stat-label">Total Planes</div>
+                                                <div class="stat-icon">
+                                                    <i data-feather="airplay" style="width: 48px; height: 48px;"></i>
+                                                </div>
+                                            </div>
+                                            <div class="stat-card">
+                                                <div class="stat-value" id="total-capacity">0</div>
+                                                <div class="stat-label">Total Passenger Capacity</div>
+                                                <div class="stat-icon">
+                                                    <i data-feather="users" style="width: 48px; height: 48px;"></i>
+                                                </div>
+                                            </div>
+                                            <div class="stat-card">
+                                                <div class="stat-value" id="avg-capacity">0</div>
+                                                <div class="stat-label">Avg Passenger per Aircraft</div>
+                                                <div class="stat-icon">
+                                                    <i data-feather="user" style="width: 48px; height: 48px;"></i>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Fleet Overview -->
+                                        <div class="card mb-4">
+                                            <div class="card-body">
+                                                <h3 class="card-title">Fleet Overview</h3>
+                                                <div class="fleet-overview-grid" id="fleet-overview">
+                                                    <!-- Will be populated with JS -->
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Aircraft Filters -->
+                                        <div class="card mb-4">
+                                            <div class="card-body">
+                                                <div class="aircraft-filter">
+                                                    <div class="form-group">
+                                                        <label for="aircraft-type" class="form-label">Aircraft
+                                                            Type</label>
+                                                        <select id="aircraft-type" class="form-control">
+                                                            <option value="">All Types</option>
+                                                            <option value="plane">Planes</option>
+                                                            <option value="helicopter">Helicopters</option>
+                                                            <option value="eVTOL">eVTOL</option>
+                                                        </select>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="aircraft-weight" class="form-label">Weight
+                                                            Class</label>
+                                                        <select id="aircraft-weight" class="form-control">
+                                                            <option value="">All Classes</option>
+                                                            <option value="vlj">VLJ (Very Light Jet)</option>
+                                                            <option value="light">Light</option>
+                                                            <option value="superlight">Super Light</option>
+                                                            <option value="midsize">Midsize</option>
+                                                            <option value="supermid">Super Midsize</option>
+                                                            <option value="large">Large</option>
+                                                            <option value="heavy">Heavy</option>
+                                                            <option value="ultralongrange">Ultra Long Range</option>
+                                                            <option value="vip">VIP Airliner</option>
+                                                        </select>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="aircraft-passengers" class="form-label">Passenger
+                                                            Count</label>
+                                                        <select id="aircraft-passengers" class="form-control">
+                                                            <option value="">Any Capacity</option>
+                                                            <option value="1-4">1-4 Passengers</option>
+                                                            <option value="5-8">5-8 Passengers</option>
+                                                            <option value="9-12">9-12 Passengers</option>
+                                                            <option value="13-16">13-16 Passengers</option>
+                                                            <option value="17+">17+ Passengers</option>
+                                                        </select>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="aircraft-search" class="form-label">Search</label>
+                                                        <input type="text" id="aircraft-search" class="form-control"
+                                                            placeholder="Search by name or manufacturer...">
+                                                    </div>
+
+                                                    <div class="form-group d-flex align-items-end">
+                                                        <button id="reset-filters"
+                                                            class="btn btn-outline-secondary w-100">
+                                                            <i data-feather="refresh-cw"></i> Reset
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Loading Indicator -->
+                                        <div id="loading-indicator" class="text-center p-5">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                            <p class="mt-3">Loading aircraft...</p>
+                                        </div>
+
+                                        <!-- Aircraft Cards Container -->
+                                        <div id="aircraft-container" class="row"></div>
+
+                                        <!-- Empty State -->
+                                        <div id="empty-state" class="text-center p-5 d-none">
+                                            <div class="mb-3">
+                                                <i data-feather="alert-circle"
+                                                    style="width: 48px; height: 48px; color: var(--text-muted);"></i>
+                                            </div>
+                                            <h3>No Aircraft Found</h3>
+                                            <p class="text-muted">No aircraft matching your filters were found in your
+                                                fleet.</p>
+                                            <div class="mt-3">
+                                                <button id="clear-filters" class="btn btn-outline-primary mr-2">
+                                                    <i data-feather="filter"></i> Clear Filters
+                                                </button>
+                                                <button id="show-catalog-btn" class="btn btn-primary">
+                                                    <i data-feather="plus-circle"></i> Add Aircraft to Fleet
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Catalog Tab Content -->
+                                    <div class="tab-content" id="catalog-tab">
+                                        <div class="card mb-4">
+                                            <div class="card-body">
+                                                <h3 class="card-title">Aircraft Catalog</h3>
+                                                <p class="text-muted">Browse our aircraft catalog and add new aircraft
+                                                    to your fleet</p>
+
+                                                <div class="aircraft-filter">
+                                                    <div class="form-group">
+                                                        <label for="catalog-search" class="form-label">Search</label>
+                                                        <input type="text" id="catalog-search" class="form-control"
+                                                            placeholder="Search aircraft catalog...">
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="catalog-sort-by" class="form-label">Sort By</label>
+                                                        <div class="d-flex gap-2">
+                                                            <select id="catalog-sort-by" class="form-control">
+                                                                <option value="manufacturer">Manufacturer</option>
+                                                                <option value="name">Name</option>
+                                                                <option value="passenger_capacity">Passenger Capacity
+                                                                </option>
+                                                                <option value="cruising_speed">Cruising Speed</option>
+                                                                <option value="range">Range</option>
+                                                                <option value="aircraft_type">Aircraft Type</option>
+                                                                <option value="jet_type">Jet Type</option>
+                                                                <option value="type">Category</option>
+                                                            </select>
+                                                            <select id="catalog-sort-order" class="form-control"
+                                                                style="width: 120px;">
+                                                                <option value="asc">Ascending</option>
+                                                                <option value="desc">Descending</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="catalog-aircraft-type" class="form-label">Aircraft
+                                                            Type</label>
+                                                        <select id="catalog-aircraft-type" class="form-control">
+                                                            <option value="">All Types</option>
+                                                            <!-- Will be populated with available types from API -->
+                                                        </select>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="catalog-jet-type" class="form-label">Jet
+                                                            Type</label>
+                                                        <select id="catalog-jet-type" class="form-control">
+                                                            <option value="">All Jet Types</option>
+                                                            <!-- Will be populated with available jet types from API -->
+                                                        </select>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="catalog-category"
+                                                            class="form-label">Category</label>
+                                                        <select id="catalog-category" class="form-control">
+                                                            <option value="">All Categories</option>
+                                                            <!-- Will be populated with available categories from API -->
+                                                        </select>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="catalog-passengers" class="form-label">Passenger
+                                                            Count</label>
+                                                        <div class="d-flex">
+                                                            <input type="number" id="catalog-passengers-min"
+                                                                class="form-control mr-2" placeholder="Min" min="1">
+                                                            <input type="number" id="catalog-passengers-max"
+                                                                class="form-control" placeholder="Max" min="1">
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="form-group d-flex align-items-end">
+                                                        <button id="catalog-reset-filters"
+                                                            class="btn btn-outline-secondary w-100">
+                                                            <i data-feather="refresh-cw"></i> Reset
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Catalog Loading Indicator -->
+                                        <div id="catalog-loading-indicator" class="text-center p-5">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                            <p class="mt-3">Loading aircraft catalog...</p>
+                                        </div>
+
+                                        <!-- Catalog Cards Container -->
+                                        <div id="catalog-container" class="row"></div>
+
+                                        <!-- Catalog Empty State -->
+                                        <div id="catalog-empty-state" class="text-center p-5 d-none">
+                                            <div class="mb-3">
+                                                <i data-feather="alert-circle"
+                                                    style="width: 48px; height: 48px; color: var(--text-muted);"></i>
+                                            </div>
+                                            <h3>No Aircraft Found</h3>
+                                            <p class="text-muted">No aircraft matching your filters were found in the
+                                                catalog.</p>
+                                            <button id="catalog-clear-filters" class="btn btn-outline-primary mt-2">
+                                                <i data-feather="filter"></i> Clear Filters
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Aircraft Detail Modal -->
+    <div id="aircraft-detail-modal" class="aircraft-detail-modal">
+        <div class="aircraft-detail-content">
+            <div class="aircraft-detail-header">
+                <h2 id="detail-aircraft-name">Aircraft Detail</h2>
+                <button class="aircraft-detail-close" id="modal-close">&times;</button>
+            </div>
+            <div class="aircraft-detail-body">
+                <div id="detail-content-loading" class="text-center p-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Loading aircraft details...</p>
+                </div>
+
+                <div id="detail-content" class="d-none">
+                    <!-- Aircraft Specifications -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h3 class="section-title">Specifications</h3>
+                            <ul class="list-unstyled aircraft-specs" id="detail-specs">
+                                <!-- Will be populated by JS -->
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h3 class="section-title">Description</h3>
+                            <p id="detail-description">Loading description...</p>
+                        </div>
+                    </div>
+
+                    <!-- Aircraft Gallery -->
+                    <h3 class="section-title">Gallery</h3>
+                    <div class="aircraft-gallery" id="detail-gallery">
+                        <!-- Will be populated by JS -->
+                    </div>
+
+                    <!-- Aircraft Amenities -->
+                    <h3 class="section-title">Amenities</h3>
+                    <div class="amenities-list" id="detail-amenities">
+                        <!-- Will be populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Error State -->
+                <div id="detail-error" class="alert alert-danger d-none">
+                    <p><i data-feather="alert-circle"></i> <span id="detail-error-message">Failed to load aircraft
+                            details. Please try again.</span></p>
+                </div>
+            </div>
+            <div class="aircraft-detail-footer">
+                <button class="btn btn-outline-secondary" id="modal-close-btn">Close</button>
+                <a href="flights" class="btn btn-primary">
+                    <i data-feather="plus-circle"></i> Add Flight
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Catalog Detail Modal -->
+    <div id="catalog-detail-modal" class="aircraft-detail-modal">
+        <div class="aircraft-detail-content">
+            <div class="aircraft-detail-header">
+                <h2 id="catalog-detail-aircraft-name">Aircraft Detail</h2>
+                <button class="aircraft-detail-close" id="catalog-modal-close">&times;</button>
+            </div>
+            <div class="aircraft-detail-body">
+                <div id="catalog-detail-content-loading" class="text-center p-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Loading aircraft details...</p>
+                </div>
+
+                <div id="catalog-detail-content" class="d-none">
+                    <!-- Aircraft Specifications -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h3 class="section-title">Specifications</h3>
+                            <ul class="list-unstyled aircraft-specs" id="catalog-detail-specs">
+                                <!-- Will be populated by JS -->
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h3 class="section-title">Description</h3>
+                            <p id="catalog-detail-description">Loading description...</p>
+                        </div>
+                    </div>
+
+                    <!-- Aircraft Gallery -->
+                    <h3 class="section-title">Gallery</h3>
+                    <div class="aircraft-gallery" id="catalog-detail-gallery">
+                        <!-- Will be populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Error State -->
+                <div id="catalog-detail-error" class="alert alert-danger d-none">
+                    <p><i data-feather="alert-circle"></i> <span id="catalog-detail-error-message">Failed to load
+                            aircraft details. Please try again.</span></p>
+                </div>
+            </div>
+            <div class="aircraft-detail-footer">
+                <button class="btn btn-outline-secondary" id="catalog-modal-close-btn">Close</button>
+                <button id="add-to-fleet-btn" class="btn btn-primary btn-lg add-to-fleet-btn">
+                    Add to Fleet
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core JS -->
+    <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.12.26/bundle/libphonenumber-max.js" defer></script>
+    <script src="/assets/js/utils/phone-number.js" defer></script>
+    <script src="/assets/js/runtime-config.js"></script>
+    <script src="assets/js/dashboard.js"></script>
+    <script src="assets/js/api-service.js"></script>
+
+    <!-- Aircraft Management JS -->
+    <script src="assets/js/aircraft.js"></script>
+
+    <script>
+        // Set loading state immediately
+        document.documentElement.classList.add('page-loading');
+
+        // Mark as loaded when everything is ready
+        window.addEventListener('load', function () {
+            setTimeout(function () {
+                document.documentElement.classList.add('page-loaded');
+                // Make content visible if authenticated
+                if (localStorage.getItem('token')) {
+                    document.documentElement.style.visibility = 'visible';
+                }
+            }, 80);
+        // Fallback to ensure page visibility for authenticated users
+        if (localStorage.getItem('token')) {
+            setTimeout(function () {
+                document.documentElement.style.visibility = 'visible';
+            }, 800);
+        }
+        });
+
+        // Fallback to ensure page visibility for authenticated users
+        if (localStorage.getItem('token')) {
+            setTimeout(function () {
+                document.documentElement.style.visibility = 'visible';
+            }, 800);
+        }
+    </script>
+</body>
+
+</html>

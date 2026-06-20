@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en" style="visibility: hidden;">
+<!-- Immediate auth check inline script -->
+<script>
+    // Check for login redirection to avoid loops
+    const isLoginRedirect = document.referrer.includes('login');
+
+    // Only redirect if no token AND not coming from login page
+    if (!localStorage.getItem("token") &&
+        !window.location.pathname.includes("login") &&
+        !window.location.pathname.includes("register") &&
+        !isLoginRedirect) {
+        window.location.href = "/login.html";
+    } else {
+        // Coming from login or has token - make page visible
+        document.documentElement.style.visibility = "visible";
+    }
+</script>
+
+<head>
+    <!-- Auth Check - MUST be first for instant redirect -->
+    <script src="assets/js/auth-check.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flight Listings | Private Flights Operator</title>
+    <meta name="description" content="Private Flights operator dashboard - view and manage your flight listings">
+    <meta name="robots" content="noindex, follow">
+
+    <!-- Auth Check - Must load first -->
+
+    <!-- DNS Prefetch and Preconnect -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+    <link rel="dns-prefetch" href="https://unpkg.com">
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="dns-prefetch" href="https://api.private.flights">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://api.private.flights" crossorigin>
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="assets/favicon/favicon.ico" type="image/x-icon">
+
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Feather Icons -->
+    <script src="https://unpkg.com/feather-icons" defer></script>
+
+    <!-- Flatpickr for date selection -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr" defer></script>
+
+    <!-- Core CSS -->
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+
+    <style>
+        /* Prevent FOUC (Flash of Unstyled Content) */
+        html {
+            background-color: #fff;
+            visibility: hidden;
+        }
+
+        .listings-filter {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .listings-filter .form-group {
+            flex: 1;
+            min-width: 150px;
+            margin-bottom: 0;
+        }
+
+        .listings-filter .search-btn {
+            align-self: flex-end;
+        }
+
+        .listing-stats {
+            display: flex;
+            gap: 0.375rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            flex: 1;
+            min-width: 150px;
+            background-color: var(--bg-card);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            text-align: center;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .listing-details-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        .listing-details-content {
+            background-color: var(--bg-card);
+            border-radius: 0.5rem;
+            width: 100%;
+            max-width: 700px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .listing-details-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .listing-details-body {
+            padding: 1.5rem;
+        }
+
+        .listing-details-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+        }
+
+        .listing-details-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: color 0.2s ease;
+        }
+
+        .listing-details-close:hover {
+            color: var(--text-primary);
+        }
+
+        .listing-info-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .listing-info-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .listing-info-row {
+            display: flex;
+            margin-bottom: 0.75rem;
+        }
+
+        .listing-info-label {
+            flex: 0 0 140px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .listing-info-value {
+            flex: 1;
+        }
+
+        .route-display {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .airport-code {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .route-arrow {
+            color: var(--text-muted);
+        }
+
+        .flight-type-badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .flight-type-empty-leg {
+            background-color: rgba(54, 162, 235, 0.2);
+            color: rgba(54, 162, 235, 1);
+        }
+
+        .flight-type-custom-flight {
+            background-color: rgba(75, 192, 192, 0.2);
+            color: rgba(75, 192, 192, 1);
+        }
+
+        .aircraft-thumbnail {
+            width: 64px;
+            height: 40px;
+            object-fit: cover;
+            border-radius: 4px;
+            margin-right: 8px;
+        }
+
+        .aircraft-display {
+            display: flex;
+            align-items: center;
+        }
+
+        .modal-aircraft-images {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .modal-aircraft-image {
+            flex: 1;
+            height: 180px;
+            background-size: cover;
+            background-position: center;
+            border-radius: 0.5rem;
+            box-shadow: var(--shadow-sm);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .image-label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 4px 8px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        @media (max-width: 767px) {
+            .listings-filter {
+                flex-direction: column;
+            }
+
+            .listing-stats {
+                flex-direction: column;
+            }
+
+            .listing-details-modal {
+                padding: 1rem;
+            }
+
+            .modal-aircraft-images {
+                flex-direction: column;
+            }
+
+            .modal-aircraft-image {
+                height: 160px;
+                margin-bottom: 1rem;
+            }
+        }
+
+        /* Table Sorting Styles */
+        .sortable {
+            cursor: pointer;
+            position: relative;
+            user-select: none;
+        }
+
+        .sortable .sort-icon {
+            width: 16px;
+            height: 16px;
+            vertical-align: middle;
+            opacity: 0.3;
+            transition: all 0.2s ease;
+        }
+
+        .sortable:hover .sort-icon {
+            opacity: 0.7;
+        }
+
+        .sortable.sort-asc .sort-icon {
+            opacity: 1;
+            transform: rotate(180deg);
+        }
+
+        .sortable.sort-desc .sort-icon {
+            opacity: 1;
+            transform: rotate(0deg);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="dashboard-wrapper">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <img src="assets/img/logo.png" alt="Private Flights Logo" class="logo"
+                    style="width: 70%; height: auto;">
+            </div>
+
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a href="index" class="nav-link">
+                        <i data-feather="home"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="aircraft" class="nav-link">
+                        <i data-feather="airplay"></i>
+                        <span>Aircraft</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="flights" class="nav-link">
+                        <i data-feather="navigation"></i>
+                        <span>Add Flight</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="listings" class="nav-link active">
+                        <i data-feather="list"></i>
+                        <span>Listings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="bookings" class="nav-link">
+                        <i data-feather="calendar"></i>
+                        <span>Bookings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="ratings" class="nav-link">
+                        <i data-feather="star"></i>
+                        <span>Ratings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="financials" class="nav-link">
+                        <i data-feather="dollar-sign"></i>
+                        <span>Financials</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="metrics" class="nav-link">
+                        <i data-feather="bar-chart-2"></i>
+                        <span>Analytics</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="documents" class="nav-link">
+                        <i data-feather="file-text"></i>
+                        <span>Documents</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="faq" class="nav-link">
+                        <i data-feather="help-circle"></i>
+                        <span>FAQ</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="contact" class="nav-link">
+                        <i data-feather="mail"></i>
+                        <span>Contact Us</span>
+                    </a>
+                </li>
+
+                <div class="sidebar-divider"></div>
+
+                <li class="nav-item">
+                    <a href="#" class="nav-link" id="logout-button">
+                        <i data-feather="log-out"></i>
+                        <span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <p class="small text-muted text-center p-2">
+                    &copy; 2024 Private Flights Ltd.<br>
+                    <a href="../terms" class="text-muted">Terms of Service</a>
+                </p>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Navigation Bar -->
+            <nav class="topbar">
+                <div class="d-flex align-items-center">
+                    <button id="sidebar-toggle" class="sidebar-toggle">
+                        <i data-feather="menu"></i>
+                    </button>
+                    <h2 class="mb-0 ml-3 d-none-sm">Listings</h2>
+                </div>
+
+                <div class="d-flex align-items-center">
+                    <button id="theme-toggle" class="theme-toggle mr-3">
+                        <i data-feather="moon"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-primary" id="operator-menu">
+                            <span id="operator-name">Loading...</span>
+                        </button>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Content Area -->
+            <div class="content-wrapper">
+                <div class="row mb-4">
+                    <div class="col">
+                        <h1 class="mb-1">Flight Listings</h1>
+                        <p class="text-muted">View and manage your current flight listings. Passengers must book at
+                            least 2-3 hours in advance and cancellations are not permitted.</p>
+                    </div>
+                    <div class="col-auto">
+                        <a href="flights" class="btn btn-primary">
+                            <i data-feather="plus"></i> Add New Flight
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Listing Statistics -->
+                <div class="listing-stats">
+                    <div class="stat-card">
+                        <div class="stat-value" id="total-listings">0</div>
+                        <div class="stat-label">Total Listings</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="empty-leg-listings">0</div>
+                        <div class="stat-label">Empty Legs</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="custom-flight-listings">0</div>
+                        <div class="stat-label">Custom Flights</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="upcoming-departures">0</div>
+                        <div class="stat-label">Upcoming Departures</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="potential-revenue">$0</div>
+                        <div class="stat-label">Potential Revenue</div>
+                    </div>
+                </div>
+
+                <!-- Listing Filters -->
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <form id="listing-filter-form">
+                            <div class="listings-filter">
+                                <div class="form-group">
+                                    <label for="flight-type-filter" class="form-label">Flight Type</label>
+                                    <select id="flight-type-filter" class="form-control">
+                                        <option value="all">All Types</option>
+                                        <option value="empty_leg">Empty Legs</option>
+                                        <option value="custom_flight">Custom Flights</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="start-date-filter" class="form-label">Start Date</label>
+                                    <input type="text" id="start-date-filter" class="form-control"
+                                        placeholder="Select start date">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="end-date-filter" class="form-label">End Date</label>
+                                    <input type="text" id="end-date-filter" class="form-control"
+                                        placeholder="Select end date">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="search-filter" class="form-label">Search</label>
+                                    <input type="text" id="search-filter" class="form-control"
+                                        placeholder="Search by route, aircraft, or flight number">
+                                </div>
+
+                                <div class="search-btn">
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i data-feather="search"></i> Search
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Loading Indicator -->
+                <div id="loading-indicator" class="text-center p-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Loading listings...</p>
+                </div>
+
+                <!-- Listings Table -->
+                <div class="card" id="listings-table-card">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th class="sortable" data-sort="flight_id">Flight ID <i
+                                                data-feather="chevron-down" class="sort-icon"></i></th>
+                                        <th class="sortable" data-sort="flight_type">Type <i data-feather="chevron-down"
+                                                class="sort-icon"></i></th>
+                                        <th class="sortable" data-sort="route">Route <i data-feather="chevron-down"
+                                                class="sort-icon"></i></th>
+                                        <th class="sortable" data-sort="departure_time">Departure <i
+                                                data-feather="chevron-down" class="sort-icon"></i></th>
+                                        <th class="sortable" data-sort="aircraft">Aircraft <i
+                                                data-feather="chevron-down" class="sort-icon"></i></th>
+                                        <th class="sortable" data-sort="price">Price <i data-feather="chevron-down"
+                                                class="sort-icon"></i></th>
+                                        <th class="sortable" data-sort="created_at">Listed On <i
+                                                data-feather="chevron-down" class="sort-icon"></i></th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="listings-table-body">
+                                    <!-- Table rows will be populated by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="text-center p-5 d-none">
+                    <div class="mb-3">
+                        <i data-feather="list" style="width: 48px; height: 48px; color: var(--text-muted);"></i>
+                    </div>
+                    <h3>No Listings Found</h3>
+                    <p class="text-muted">No flight listings match your search criteria.</p>
+                    <button id="clear-filters" class="btn btn-outline-primary mt-2">
+                        <i data-feather="filter"></i> Clear Filters
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Listing Details Modal -->
+    <div id="listing-details-modal" class="listing-details-modal">
+        <div class="listing-details-content">
+            <div class="listing-details-header">
+                <h2 id="listing-id-title">Flight Details</h2>
+                <button class="listing-details-close" id="modal-close">&times;</button>
+            </div>
+            <div class="listing-details-body">
+                <div id="modal-loading" class="text-center p-3">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Loading flight details...</p>
+                </div>
+
+                <div id="modal-content" class="d-none">
+                    <!-- Flight Type Badge -->
+                    <div class="mb-3" id="modal-flight-type-container">
+                        <span class="flight-type-badge flight-type-empty-leg" id="modal-flight-type">Empty Leg</span>
+                    </div>
+
+                    <!-- Flight Information -->
+                    <div class="listing-info-section">
+                        <h3 class="listing-info-title">
+                            <i data-feather="navigation" class="mr-2"></i> Flight Information
+                        </h3>
+
+                        <div class="route-display">
+                            <span class="airport-code" id="modal-from-airport">-</span>
+                            <span class="route-arrow">
+                                <i data-feather="arrow-right"></i>
+                            </span>
+                            <span class="airport-code" id="modal-to-airport">-</span>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Flight Number</div>
+                                    <div class="listing-info-value" id="modal-flight-number">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Departure</div>
+                                    <div class="listing-info-value" id="modal-departure-time">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Arrival</div>
+                                    <div class="listing-info-value" id="modal-arrival-time">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Flight Time</div>
+                                    <div class="listing-info-value" id="modal-flight-time">-</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Distance</div>
+                                    <div class="listing-info-value" id="modal-distance">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Passenger Capacity</div>
+                                    <div class="listing-info-value" id="modal-passenger-count">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Status</div>
+                                    <div class="listing-info-value" id="modal-status">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Listed On</div>
+                                    <div class="listing-info-value" id="modal-created-at">-</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Aircraft Information -->
+                    <div class="listing-info-section">
+                        <h3 class="listing-info-title">
+                            <i data-feather="airplay" class="mr-2"></i> Aircraft Information
+                        </h3>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Aircraft</div>
+                                    <div class="listing-info-value" id="modal-aircraft-name">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Manufacturer</div>
+                                    <div class="listing-info-value" id="modal-manufacturer">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Type</div>
+                                    <div class="listing-info-value" id="modal-aircraft-type">-</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Equipment</div>
+                                    <div class="listing-info-value" id="modal-equipment">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Price</div>
+                                    <div class="listing-info-value" id="modal-price">-</div>
+                                </div>
+                                <div class="listing-info-row">
+                                    <div class="listing-info-label">Availability</div>
+                                    <div class="listing-info-value" id="modal-availability-status">-</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Aircraft Images -->
+                        <div class="modal-aircraft-images">
+                            <div class="modal-aircraft-image" id="modal-exterior-image"></div>
+                            <div class="modal-aircraft-image" id="modal-interior-image"></div>
+                        </div>
+                    </div>
+
+                    <!-- Additional Information -->
+                    <div class="listing-info-section mb-0">
+                        <h3 class="listing-info-title">
+                            <i data-feather="info" class="mr-2"></i> Additional Information
+                        </h3>
+
+                        <div class="listing-info-row">
+                            <div class="listing-info-label">Special Requirements</div>
+                            <div class="listing-info-value" id="modal-special-requirements">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="listing-details-footer">
+                <button class="btn btn-outline-danger" id="remove-listing-btn">Remove Listing</button>
+                <button class="btn btn-outline-secondary" id="modal-close-btn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core JS -->
+    <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.12.26/bundle/libphonenumber-max.js" defer></script>
+    <script src="/assets/js/utils/phone-number.js" defer></script>
+    <script src="/assets/js/runtime-config.js"></script>
+    <script src="assets/js/dashboard.js" defer></script>
+    <script src="assets/js/api-service.js" defer></script>
+
+    <!-- Listings Page JS -->
+    <script src="assets/js/listings.js" defer></script>
+
+    <!-- Custom Scripts for Listings Page -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Initialize sorting
+            initTableSorting();
+
+            // Table sorting functionality
+            function initTableSorting() {
+                const sortableHeaders = document.querySelectorAll('.sortable');
+                let currentSortColumn = null;
+                let currentSortDirection = 'desc';
+
+                sortableHeaders.forEach(header => {
+                    header.addEventListener('click', function () {
+                        const column = this.dataset.sort;
+
+                        // Toggle sort direction if clicking the same column
+                        if (currentSortColumn === column) {
+                            currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
+                        } else {
+                            currentSortColumn = column;
+                            currentSortDirection = 'asc';
+                        }
+
+                        // Update header classes for visual indication
+                        sortableHeaders.forEach(header => {
+                            header.classList.remove('sort-asc', 'sort-desc');
+                        });
+
+                        this.classList.add(`sort-${currentSortDirection}`);
+
+                        // Get all rows and convert to array for sorting
+                        const tableBody = document.getElementById('listings-table-body');
+                        const rows = Array.from(tableBody.querySelectorAll('tr'));
+
+                        // Sort the rows
+                        const sortedRows = sortRows(rows, column, currentSortDirection);
+
+                        // Clear and append sorted rows
+                        while (tableBody.firstChild) {
+                            tableBody.removeChild(tableBody.firstChild);
+                        }
+
+                        sortedRows.forEach(row => {
+                            tableBody.appendChild(row);
+                        });
+
+                        // Reinitialize feather icons
+                        feather.replace();
+                    });
+                });
+            }
+
+            function sortRows(rows, column, direction) {
+                return rows.sort((rowA, rowB) => {
+                    let valueA, valueB;
+
+                    // Extract values based on column
+                    switch (column) {
+                        case 'flight_id':
+                            valueA = rowA.cells[0].textContent.trim();
+                            valueB = rowB.cells[0].textContent.trim();
+                            break;
+                        case 'flight_type':
+                            valueA = rowA.cells[1].textContent.trim();
+                            valueB = rowB.cells[1].textContent.trim();
+                            break;
+                        case 'route':
+                            valueA = rowA.cells[2].textContent.trim();
+                            valueB = rowB.cells[2].textContent.trim();
+                            break;
+                        case 'departure_time':
+                            // For dates, we need to parse them
+                            valueA = new Date(rowA.cells[3].textContent.trim());
+                            valueB = new Date(rowB.cells[3].textContent.trim());
+                            // Check if date is valid, fallback to string comparison
+                            if (isNaN(valueA.getTime())) {
+                                valueA = rowA.cells[3].textContent.trim();
+                                valueB = rowB.cells[3].textContent.trim();
+                            }
+                            break;
+                        case 'aircraft':
+                            valueA = rowA.cells[4].textContent.trim();
+                            valueB = rowB.cells[4].textContent.trim();
+                            break;
+                        case 'price':
+                            // For price, remove currency symbol and parse as number
+                            valueA = parseFloat(rowA.cells[5].textContent.replace(/[^0-9.-]+/g, '')) || 0;
+                            valueB = parseFloat(rowB.cells[5].textContent.replace(/[^0-9.-]+/g, '')) || 0;
+                            break;
+                        case 'created_at':
+                            // For dates, we need to parse them
+                            valueA = new Date(rowA.cells[6].textContent.trim());
+                            valueB = new Date(rowB.cells[6].textContent.trim());
+                            // Check if date is valid, fallback to string comparison
+                            if (isNaN(valueA.getTime())) {
+                                valueA = rowA.cells[6].textContent.trim();
+                                valueB = rowB.cells[6].textContent.trim();
+                            }
+                            break;
+                        default:
+                            valueA = rowA.cells[0].textContent.trim();
+                            valueB = rowB.cells[0].textContent.trim();
+                    }
+
+                    // Handle comparison
+                    let comparison = 0;
+                    if (valueA > valueB) {
+                        comparison = 1;
+                    } else if (valueA < valueB) {
+                        comparison = -1;
+                    }
+
+                    // Reverse if descending
+                    return direction === 'desc' ? comparison * -1 : comparison;
+                });
+            }
+        });
+    </script>
+
+    <script>
+        // Set loading state immediately
+        document.documentElement.classList.add('page-loading');
+
+        // Mark as loaded when everything is ready
+        window.addEventListener('load', function () {
+            setTimeout(function () {
+                document.documentElement.classList.add('page-loaded');
+                document.documentElement.style.visibility = 'visible';
+            }, 80);
+            // Fallback to ensure page visibility for authenticated users
+            if (localStorage.getItem('token')) {
+                setTimeout(function () {
+                    document.documentElement.style.visibility = 'visible';
+                }, 800);
+            }
+        });
+
+        // Fallback to ensure page eventually becomes visible
+        setTimeout(function () {
+            document.documentElement.style.visibility = 'visible';
+        }, 1000);
+    </script>
+</body>
+
+</html>

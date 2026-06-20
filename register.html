@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, follow">
+    <title>Operator Registration | Private Flights</title>
+    <meta name="description"
+        content="Register as an operator on Private Flights to list your aircraft and manage your bookings.">
+
+    <!-- DNS Prefetch and Preconnect -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+    <link rel="dns-prefetch" href="https://unpkg.com">
+    <link rel="dns-prefetch" href="https://api.private.flights">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://api.private.flights" crossorigin>
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="assets/favicon/favicon.ico" type="image/x-icon">
+
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Feather Icons -->
+    <script src="https://unpkg.com/feather-icons" defer></script>
+
+    <!-- Core CSS -->
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+
+    <!-- Registration Page Specific CSS -->
+    <style>
+        /* Register page should always be visible */
+        html {
+            background-color: #fff;
+            visibility: visible !important;
+        }
+
+        .auth-page {
+            background-color: var(--bg-main);
+            background-size: cover;
+            background-position: center;
+        }
+
+        .auth-card {
+            box-shadow: var(--shadow);
+            max-width: 500px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .form-floating {
+            position: relative;
+            margin-bottom: 1rem;
+        }
+
+        .form-floating input {
+            height: 3.5rem;
+            padding: 1rem 0.75rem 0;
+        }
+
+        .form-floating label {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            padding: 1rem 0.75rem;
+            pointer-events: none;
+            transform-origin: 0 0;
+            transition: opacity .1s ease-in-out, transform .1s ease-in-out;
+            color: var(--text-muted);
+        }
+
+        .form-floating input:focus~label,
+        .form-floating input:not(:placeholder-shown)~label {
+            transform: scale(0.85) translateY(-0.5rem) translateX(0.15rem);
+            color: var(--color-primary);
+            opacity: 1;
+        }
+
+        .form-check {
+            display: flex;
+            align-items: center;
+        }
+
+        .form-check-input {
+            margin-top: 0;
+            margin-right: 0.5rem;
+        }
+
+        .login-wrapper {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+        }
+
+        .two-columns {
+            display: flex;
+            gap: 1rem;
+        }
+
+        @media (max-width: 767px) {
+            .two-columns {
+                flex-direction: column;
+            }
+        }
+
+        .registration-notice {
+            background-color: rgba(var(--info-rgb), 0.1);
+            border-left: 4px solid var(--info);
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-radius: 0.25rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="auth-page">
+        <div class="login-wrapper">
+            <div class="auth-container">
+                <div class="auth-logo text-center mb-4">
+                    <img src="assets/img/logo.webp" alt="Private Flights Logo" height="60">
+                </div>
+
+                <div class="auth-card">
+                    <div class="auth-header">
+                        <h1 class="auth-title">Operator Registration</h1>
+                        <p class="text-muted mb-0">Create a new operator account</p>
+                    </div>
+
+                    <div class="auth-body">
+                        <div id="register-alert" class="alert alert-danger d-none" role="alert">
+                            Registration error
+                        </div>
+
+                        <div class="registration-notice">
+                            <h5><i data-feather="info"></i> Approval Required</h5>
+                            <p class="mb-0">After registration, your account will be reviewed by our team before
+                                activation. We'll contact you shortly to complete the verification process.</p>
+                        </div>
+
+                        <form id="register-form">
+                            <!-- Company Information -->
+                            <h4 class="mb-3">Company Information</h4>
+                            <div class="form-group">
+                                <label for="company-name" class="form-label">Company Name</label>
+                                <input type="text" class="form-control" id="company-name" name="companyName" required>
+                                <small class="form-help-text">Your aviation company or operator name</small>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="email" class="form-label">Email Address</label>
+                                <input type="email" class="form-control" id="email" name="email" required>
+                                <small class="form-help-text">We'll use this email for account verification</small>
+                            </div>
+
+                            <!-- Account Credentials -->
+                            <h4 class="mb-3 mt-4">Account Credentials</h4>
+                            <div class="form-group">
+                                <label for="username" class="form-label">Username</label>
+                                <input type="text" class="form-control" id="username" name="username" required>
+                                <small class="form-help-text">Choose a username for logging in</small>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="password" name="password" minlength="8"
+                                    required>
+                                <small class="form-help-text">Password must be at least 8 characters</small>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="confirm-password" class="form-label">Confirm Password</label>
+                                <input type="password" class="form-control" id="confirm-password" name="confirmPassword"
+                                    data-validate="match" data-match="password" required>
+                                <small class="form-help-text text-muted">For any password issues, please contact
+                                    support</small>
+                            </div>
+
+                            <div class="form-check mb-4 mt-4">
+                                <input type="checkbox" class="form-check-input" id="terms-agreement"
+                                    name="termsAgreement" required>
+                                <label class="form-check-label" for="terms-agreement">
+                                    I agree to the <a href="../terms" target="_blank">Terms of Service</a> and <a
+                                        href="../terms" target="_blank">Privacy Policy</a>
+                                </label>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100" id="register-button">
+                                <span>Register Account</span>
+                                <div class="spinner-border spinner-border-sm text-light ms-2 d-none" role="status"
+                                    id="register-spinner">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="auth-footer">
+                        <p class="mb-0 mt-3 text-center">
+                            Already have an account? <a href="login">Sign in</a>
+                        </p>
+                        <p class="mb-0 mt-2 text-center">
+                            <a href="../index">Return to Private Flights Website</a>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4 text-center text-muted">
+                    <small>&copy; 2024 Private Flights Ltd, Company No. 15448311. All rights reserved.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core JS -->
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.12.26/bundle/libphonenumber-max.js" defer></script>
+    <script src="/assets/js/utils/phone-number.js" defer></script>
+    <script src="/assets/js/runtime-config.js"></script>
+    <script src="assets/js/dashboard.js"></script>
+    <script src="assets/js/api-service.js"></script>
+    <script src="assets/js/register.js"></script>
+
+    <script>
+        // Set loading state immediately
+        document.documentElement.classList.add('page-loading');
+
+        // Mark as loaded when everything is ready
+        window.addEventListener('load', function () {
+            setTimeout(function () {
+                document.documentElement.classList.add('page-loaded');
+                // Register page should always be visible, no need to set visibility
+            }, 80);
+        });
+
+        // No fallback needed for register page - it's always visible
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" style="visibility: hidden;">
+<!-- Immediate auth check inline script -->
+<script>
+    // Check for login redirection to avoid loops
+    const isLoginRedirect = document.referrer.includes('login');
+    
+    // Only redirect if no token AND not coming from login page
+    if (!localStorage.getItem("token") && 
+        !window.location.pathname.includes("login") && 
+        !window.location.pathname.includes("register") &&
+        !isLoginRedirect) {
+        window.location.href = "/login.html";
+    } else {
+        // Coming from login or has token - make page visible
+        document.documentElement.style.visibility = "visible";
+    }
+</script>
+
+<head>
+    <!-- Auth Check - MUST be first for instant redirect -->
+    <script src="assets/js/auth-check.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, follow">
+    <title>Pending | Private Flights</title>
+
+    <!-- Auth Check - Must load first -->
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="logo-container">
+            <img src="assets/img/logo.png" alt="Private Flights Logo" class="logo" style="width: 70%; height: auto;">
+        </div>
+
+        <div class="sidebar-footer">
+            <p class="small text-muted text-center p-2">
+                &copy; 2024 Private Flights Ltd.<br>
+                <a href="../terms" class="text-muted">Terms of Service</a>
+            </p>
+        </div>
+    </aside>
+</head>

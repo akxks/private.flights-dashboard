@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- SECURITY: Complete content blocking until authenticated -->
+<style>
+    /* CRITICAL: Hide everything until authentication is verified */
+    html,
+    body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+
+    html * {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+    }
+
+    /* Only show auth loading indicator */
+    .auth-loading {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        background: #ffffff !important;
+        z-index: 9999 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-family: Arial, sans-serif !important;
+        color: #666 !important;
+    }
+
+    /* Show content only when authenticated */
+    html.authenticated * {
+        display: revert !important;
+        visibility: revert !important;
+        opacity: revert !important;
+        overflow: revert !important;
+    }
+
+    html.authenticated .auth-loading {
+        display: none !important;
+    }
+
+    html.authenticated {
+        overflow: revert !important;
+    }
+</style>
+
+<!-- Authentication loading screen -->
+<div class="auth-loading">
+    <div style="text-align: center;">
+        <div
+            style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #0d6efd; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px;">
+        </div>
+        <p>Verifying access...</p>
+    </div>
+</div>
+
+<style>
+    @keyframes spin {
+        0% {
+            transform: rotate(0deg);
+        }
+
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+
+<!-- Immediate auth check - MUST be first -->
+<script>
+    (function () {
+        'use strict';
+
+        console.log('🔐 Starting authentication check...');
+
+        // Check if this is login or register page
+        const currentPath = window.location.pathname;
+        if (currentPath.includes('login') || currentPath.includes('register')) {
+            console.log('✅ On login/register page - allowing access');
+            document.documentElement.classList.add('authenticated');
+            return;
+        }
+
+        // Check for token
+        const token = localStorage.getItem('token');
+        const isLoginRedirect = document.referrer.includes('login');
+
+        console.log('🔍 Auth check:', {
+            hasToken: !!token,
+            tokenLength: token ? token.length : 0,
+            isLoginRedirect: isLoginRedirect,
+            currentPath: currentPath
+        });
+
+        if (!token && !isLoginRedirect) {
+            console.log('❌ No token found - redirecting to login');
+            window.location.replace('/login.html');
+            return;
+        }
+
+        if (token) {
+            console.log('🔑 Token found - validating...');
+
+            // Try to validate JWT token, but be lenient
+            try {
+                const parts = token.split('.');
+                if (parts.length === 3) {
+                    // Try to decode payload
+                    try {
+                        const payload = JSON.parse(atob(parts[1]));
+                        console.log('📄 Token payload decoded:', { exp: payload.exp, hasExp: !!payload.exp });
+
+                        // Only check expiration if exp field exists
+                        if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
+                            console.log('⏰ Token expired - redirecting to login');
+                            localStorage.removeItem('token');
+                            localStorage.removeItem('operator_info');
+                            window.location.replace('/login.html');
+                            return;
+                        }
+                        console.log('✅ Token validation passed');
+                    } catch (decodeError) {
+                        console.warn('⚠️ Could not decode token payload, but continuing:', decodeError.message);
+                        // Continue anyway - let the API handle validation
+                    }
+                } else {
+                    console.warn('⚠️ Token not JWT format (not 3 parts), but continuing');
+                    // Continue anyway - token might be in different format
+                }
+            } catch (e) {
+                console.warn('⚠️ Token validation error, but continuing:', e.message);
+                // Continue anyway - better to show page and let API handle invalid tokens
+            }
+        } else if (isLoginRedirect) {
+            console.log('↩️ Coming from login page - allowing access temporarily');
+        }
+
+        // Authentication passed - show content
+        console.log('✅ Authentication passed - showing content');
+        document.documentElement.classList.add('authenticated');
+
+        // Fallback to ensure content is visible
+        setTimeout(() => {
+            if (!document.documentElement.classList.contains('authenticated')) {
+                console.log('🔧 Fallback: Adding authenticated class');
+                document.documentElement.classList.add('authenticated');
+            }
+        }, 100);
+
+    })();
+</script>
+
+<head>
+    <!-- Auth Check - MUST be first for instant redirect -->
+    <script src="assets/js/auth-check.js"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, follow">
+    <title>Dashboard | Private Flights Operator</title>
+    <meta name="description" content="Private Flights operator dashboard - manage your aircraft, flights and bookings">
+
+    <!-- Enable browser caching -->
+    <meta http-equiv="Cache-Control" content="max-age=86400, must-revalidate">
+
+    <!-- DNS Prefetch and Preconnect -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+    <link rel="dns-prefetch" href="https://unpkg.com">
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="dns-prefetch" href="https://api.private.flights">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://api.private.flights" crossorigin>
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="assets/favicon/favicon.ico" type="image/x-icon">
+
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"
+        media="print" onload="this.media='all'">
+
+    <!-- Feather Icons -->
+    <script src="https://unpkg.com/feather-icons" defer></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js" defer></script>
+
+    <!-- Critical CSS -->
+    <style>
+        /* Critical rendering path CSS */
+        :root {
+            --bg-main: #f8f9fa;
+            --bg-card: #ffffff;
+            --bg-secondary: #f1f3f5;
+            --text-primary: #212529;
+            --text-secondary: #495057;
+            --text-muted: #6c757d;
+            --border-color: #dee2e6;
+            --color-primary: #0d6efd;
+            --color-success: #198754;
+            --color-info: #0dcaf0;
+            --color-warning: #ffc107;
+            --color-danger: #dc3545;
+            --shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            --shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            --shadow-lg: 0 1rem 3rem rgba(0, 0, 0, 0.175);
+            --transition-speed: 0.15s;
+        }
+
+        [data-theme="dark"] {
+            --bg-main: #212529;
+            --bg-card: #2c3034;
+            --bg-secondary: #343a40;
+            --text-primary: #f8f9fa;
+            --text-secondary: #e9ecef;
+            --text-muted: #adb5bd;
+            --border-color: #495057;
+            --shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.5);
+            --shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 1rem 3rem rgba(0, 0, 0, 0.6);
+        }
+
+        html,
+        body {
+            height: 100%;
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 0;
+            transition: background-color var(--transition-speed) ease;
+        }
+
+        .dashboard-wrapper {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Enhanced security - content visibility controlled by auth CSS above */
+        html {
+            background-color: #fff;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            /* Fixed height */
+            max-height: 300px;
+            /* Max height constraint */
+            width: 100%;
+        }
+
+        canvas {
+            max-height: 300px !important;
+            /* Force max height on canvas */
+        }
+
+        /* Dashboard specific spacing */
+        .stats-card {
+            margin-bottom: 1.5rem;
+        }
+
+        .dashboard-card-section {
+            margin-bottom: 2rem;
+        }
+
+        /* Ensure proper spacing between dashboard sections */
+        .content-wrapper .row:not(:last-child) {
+            margin-bottom: 1.5rem;
+        }
+
+        /* Custom width for operator profile */
+        @media (min-width: 992px) {
+            .operator-profile-col {
+                flex: 0 0 calc(33.333% + 10px);
+                max-width: calc(33.333% + 10px);
+            }
+
+            .metrics-col {
+                flex: 0 0 calc(66.667% - 10px);
+                max-width: calc(66.667% - 10px);
+            }
+        }
+
+        /* Table Sorting Styles */
+        .sortable {
+            cursor: pointer;
+            position: relative;
+            user-select: none;
+        }
+
+        .sortable .sort-icon {
+            width: 16px;
+            height: 16px;
+            vertical-align: middle;
+            opacity: 0.3;
+            transition: all 0.2s ease;
+        }
+
+        .sortable:hover .sort-icon {
+            opacity: 0.7;
+        }
+
+        .sortable.sort-asc .sort-icon {
+            opacity: 1;
+            transform: rotate(180deg);
+        }
+
+        .sortable.sort-desc .sort-icon {
+            opacity: 1;
+            transform: rotate(0deg);
+        }
+
+        /* Font fallback */
+        @font-face {
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: local('Inter'), local('Inter-Regular');
+        }
+
+        @font-face {
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: local('Inter Medium'), local('Inter-Medium');
+        }
+
+        @font-face {
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 600;
+            font-display: swap;
+            src: local('Inter SemiBold'), local('Inter-SemiBold');
+        }
+
+        @font-face {
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: local('Inter Bold'), local('Inter-Bold');
+        }
+
+        /* Profile Image Styles */
+        .profile-image-container {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto;
+            border-radius: 50%;
+            overflow: hidden;
+            background-color: var(--bg-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .profile-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .profile-image-container::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236c757d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'%3E%3C/path%3E%3Ccircle cx='12' cy='7' r='4'%3E%3C/circle%3E%3C/svg%3E");
+            background-size: 40px;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        .profile-image-container.no-image::after {
+            display: block;
+        }
+    </style>
+
+    <!-- Prevent flash of incorrect theme -->
+    <script>
+        // Check for system preference first, then fall back to saved preference
+        const prefersDarkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const savedTheme = localStorage.getItem('theme');
+
+        // Apply theme immediately, before page renders
+        let themeToApply = 'light';
+
+        if (savedTheme) {
+            // User has explicitly set a preference
+            themeToApply = savedTheme;
+        } else if (prefersDarkMode) {
+            // No saved preference, but system prefers dark
+            themeToApply = 'dark';
+        }
+
+        // Apply the theme immediately to prevent flickering
+        document.documentElement.setAttribute('data-theme', themeToApply);
+
+        // Set proper background color immediately to prevent flash
+        document.documentElement.style.backgroundColor = themeToApply === 'dark' ? '#18181A' : '#ffffff';
+    </script>
+
+    <!-- Core CSS -->
+    <link rel="stylesheet" href="/assets/css/dashboard.css">
+</head>
+
+<body>
+    <div class="dashboard-wrapper">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <img src="assets/img/logo.png" alt="Private Flights Logo" class="logo" loading="lazy"
+                    style="width: 70%; height: auto;">
+            </div>
+
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a href="/index.html" class="nav-link active">
+                        <i data-feather="home"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/aircraft.html" class="nav-link">
+                        <i data-feather="airplay"></i>
+                        <span>Aircraft</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/flights.html" class="nav-link">
+                        <i data-feather="navigation"></i>
+                        <span>Add Flight</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/listings.html" class="nav-link">
+                        <i data-feather="list"></i>
+                        <span>Listings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/bookings.html" class="nav-link">
+                        <i data-feather="calendar"></i>
+                        <span>Bookings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/ratings.html" class="nav-link">
+                        <i data-feather="star"></i>
+                        <span>Ratings</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/financials.html" class="nav-link">
+                        <i data-feather="dollar-sign"></i>
+                        <span>Financials</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/metrics.html" class="nav-link">
+                        <i data-feather="bar-chart-2"></i>
+                        <span>Analytics</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/documents.html" class="nav-link">
+                        <i data-feather="file-text"></i>
+                        <span>Documents</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/faq.html" class="nav-link">
+                        <i data-feather="help-circle"></i>
+                        <span>FAQ</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/contact.html" class="nav-link">
+                        <i data-feather="mail"></i>
+                        <span>Contact Us</span>
+                    </a>
+                </li>
+
+                <div class="sidebar-divider"></div>
+
+                <li class="nav-item">
+                    <a href="#" class="nav-link" id="logout-button">
+                        <i data-feather="log-out"></i>
+                        <span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <p class="small text-muted text-center p-2">
+                    &copy; 2024 Private Flights Ltd.<br>
+                    <a href="../terms" class="text-muted">Terms of Service</a>
+                </p>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Navigation Bar -->
+            <nav class="topbar">
+                <div class="d-flex align-items-center">
+                    <button id="sidebar-toggle" class="sidebar-toggle">
+                        <i data-feather="menu"></i>
+                    </button>
+                    <h2 class="mb-0 ml-3 d-none-sm">Dashboard</h2>
+                </div>
+
+                <div class="d-flex align-items-center">
+                    <button id="theme-toggle" class="theme-toggle mr-3">
+                        <i data-feather="moon"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-primary" id="operator-menu">
+
+                            <span id="operator-name">Loading...</span>
+                        </button>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Content Area -->
+            <div class="content-wrapper">
+                <!-- Loading Indicator -->
+                <div id="loading-indicator" class="text-center p-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Loading your profile...</p>
+                </div>
+
+                <!-- Content (Hidden until loaded) -->
+                <div id="dashboard-content" class="d-none">
+                    <div class="row">
+                        <div class="col">
+                            <h1 class="mb-1" id="welcome-heading">Welcome back</h1>
+                            <p class="text-muted mb-4">Track your flights, manage bookings, and optimize your aircraft
+                                operations from this dashboard</p>
+                        </div>
+                    </div>
+
+                    <!-- Stats Overview -->
+                    <div class="row stats-overview mb-3" style="gap: 0.5rem !important;">
+                        <div class="col-sm-6 col-md-4 col-lg-2">
+                            <div class="stats-card">
+                                <div class="stats-icon">
+                                    <i data-feather="users"></i>
+                                </div>
+                                <div class="stats-info">
+                                    <h3 class="stats-value" id="flights-booked">0</h3>
+                                    <p class="stats-label">Flights Booked so far</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-md-4 col-lg-2">
+                            <div class="stats-card">
+                                <div class="stats-icon">
+                                    <i data-feather="list"></i>
+                                </div>
+                                <div class="stats-info">
+                                    <h3 class="stats-value" id="active-listings">0</h3>
+                                    <p class="stats-label">Active Listings Now</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-md-4 col-lg-2">
+                            <div class="stats-card">
+                                <div class="stats-icon">
+                                    <i data-feather="eye"></i>
+                                </div>
+                                <div class="stats-info">
+                                    <h3 class="stats-value" id="total-impressions">0</h3>
+                                    <p class="stats-label">Total Impressions so far</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-md-4 col-lg-2">
+                            <div class="stats-card">
+                                <div class="stats-icon">
+                                    <i data-feather="shopping-cart"></i>
+                                </div>
+                                <div class="stats-info">
+                                    <h3 class="stats-value" id="abandoned-carts">0</h3>
+                                    <p class="stats-label">Abandoned Carts right now</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-md-4 col-lg-2">
+                            <div class="stats-card">
+                                <div class="stats-icon">
+                                    <i data-feather="star"></i>
+                                </div>
+                                <div class="stats-info">
+                                    <h3 class="stats-value" id="operator-rating">0.0</h3>
+                                    <p class="stats-label">Rating given by clients</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-md-4 col-lg-2">
+                            <div class="stats-card">
+                                <div class="stats-icon">
+                                    <i data-feather="airplay"></i>
+                                </div>
+                                <div class="stats-info">
+                                    <h3 class="stats-value" id="fleet-size">0</h3>
+                                    <p class="stats-label">Fleet Size</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-md-4 col-lg-2">
+                            <div class="stats-card">
+                                <div class="stats-icon">
+                                    <i data-feather="map-pin"></i>
+                                </div>
+                                <div class="stats-info">
+                                    <h3 class="stats-value" id="regions-count">0</h3>
+                                    <p class="stats-label">Your Regions</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Operator Profile & Performance -->
+                    <div class="row dashboard-card-section" style="margin-bottom: 20px;">
+                        <!-- Operator Profile Card -->
+                        <div class="col-md-5 col-lg-4 mb-4 operator-profile-col">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h5 class="card-title">Operator Profile</h5>
+                                </div>
+                                <div class="card-body p-0">
+                                    <div class="text-center p-4">
+                                        <div class="profile-image-container mb-3 no-image">
+                                            <img id="operator-image" src="" alt="Operator Profile Image"
+                                                class="profile-image">
+                                        </div>
+                                        <h4 id="profile-operator-name">Loading...</h4>
+                                        <p class="text-muted mb-3" id="operator-status">Active</p>
+                                        <div class="d-flex justify-content-center align-items-center mb-3">
+                                            <span class="badge bg-success me-2" id="argus-rating">ARGUS</span>
+                                            <span class="badge bg-info" id="wyvern-rating">WYVERN</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="border-top p-3">
+                                        <div class="mb-3">
+                                            <div class="d-flex justify-content-between">
+                                                <span class="text-muted">Main Hub</span>
+                                                <strong id="main-hub">-</strong>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <div class="d-flex justify-content-between">
+                                                <span class="text-muted">Part 135 / AOC Certified</span>
+                                                <strong id="part-135">-</strong>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <div class="d-flex justify-content-between">
+                                                <span class="text-muted">Insurance Expiry</span>
+                                                <strong id="insurance-expiry">-</strong>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <div class="d-flex justify-content-between">
+                                                <span class="text-muted">Min. Notice Hours</span>
+                                                <strong id="min-notice">-</strong>
+                                            </div>
+                                        </div>
+                                        <div class="mb-0">
+                                            <div class="d-flex justify-content-between">
+                                                <span class="text-muted">Member Since</span>
+                                                <strong id="member-since">-</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="card-footer">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="text-muted">ID: <span id="operator-id">-</span></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Performance Metrics Card -->
+                        <div class="col-md-7 col-lg-8 mb-4 metrics-col">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h5 class="card-title">Performance Metrics</h5>
+                                    <div class="card-actions">
+                                        <select id="performance-period" class="form-control form-control-sm">
+                                            <option value="last30days">Last 30 Days</option>
+                                            <option value="last3months">Last 3 Months</option>
+                                            <option value="last6months" selected>Last 6 Months</option>
+                                            <option value="lastyear">Last Year</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row mb-4">
+                                        <div class="col-md-6 mb-3 mb-md-0">
+                                            <div class="d-flex align-items-center">
+                                                <div class="flex-shrink-0">
+                                                    <div class="stats-icon" style="width: 2.5rem; height: 2.5rem;">
+                                                        <i data-feather="check-circle"></i>
+                                                    </div>
+                                                </div>
+                                                <div class="flex-grow-1 ms-3">
+                                                    <div class="text-muted fs-sm">Completion Rate</div>
+                                                    <div class="d-flex align-items-center">
+                                                        <h4 class="mb-0 me-2" id="completion-rate">0%</h4>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <div class="d-flex align-items-center">
+                                                <div class="flex-shrink-0">
+                                                    <div class="stats-icon" style="width: 2.5rem; height: 2.5rem;">
+                                                        <i data-feather="clock"></i>
+                                                    </div>
+                                                </div>
+                                                <div class="flex-grow-1 ms-3">
+                                                    <div class="text-muted fs-sm">On-Time Performance</div>
+                                                    <div class="d-flex align-items-center">
+                                                        <h4 class="mb-0 me-2" id="on-time-rate">0%</h4>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row mb-4">
+                                        <div class="col-md-6 mb-3 mb-md-0">
+                                            <div class="d-flex align-items-center">
+                                                <div class="flex-shrink-0">
+                                                    <div class="stats-icon" style="width: 2.5rem; height: 2.5rem;">
+                                                        <i data-feather="dollar-sign"></i>
+                                                    </div>
+                                                </div>
+                                                <div class="flex-grow-1 ms-3">
+                                                    <div class="text-muted fs-sm">Avg. Flight Value</div>
+                                                    <div class="d-flex align-items-center">
+                                                        <h4 class="mb-0 me-2" id="avg-flight-value">$0</h4>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <div class="d-flex align-items-center">
+                                                <div class="flex-shrink-0">
+                                                    <div class="stats-icon" style="width: 2.5rem; height: 2.5rem;">
+                                                        <i data-feather="message-circle"></i>
+                                                    </div>
+                                                </div>
+                                                <div class="flex-grow-1 ms-3">
+                                                    <div class="text-muted fs-sm">Response Time (avg)</div>
+                                                    <div class="d-flex align-items-center">
+                                                        <h4 class="mb-0 me-2" id="response-time">0 min</h4>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Performance Chart -->
+                                    <div class="chart-container">
+                                        <canvas id="performance-chart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fleet Overview -->
+                    <div class="row mb-4">
+                        <div class="col-md-4 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h5 class="card-title">Fleet Overview</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row mb-3">
+                                        <div class="col-6">
+                                            <div class="text-center">
+                                                <h3 id="planes-count">0</h3>
+                                                <p class="text-muted mb-0">Planes</p>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="text-center">
+                                                <h3 id="helicopters-count">0</h3>
+                                                <p class="text-muted mb-0">Helicopters</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <canvas id="fleet-chart" height="240"></canvas>
+                                </div>
+                                <div class="card-footer text-center">
+                                    <a href="/aircraft.html" class="btn btn-sm btn-outline-primary">
+                                        <i data-feather="list"></i> View All Aircraft
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-8">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h5 class="card-title">Recent Bookings</h5>
+                                    <div class="card-actions">
+                                        <a href="/bookings.html" class="btn btn-sm btn-outline-primary">
+                                            View All
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th class="sortable" data-sort="route">Route <i
+                                                            data-feather="chevron-down" class="sort-icon"></i></th>
+                                                    <th class="sortable" data-sort="date">Date <i
+                                                            data-feather="chevron-down" class="sort-icon"></i></th>
+                                                    <th class="sortable" data-sort="aircraft">Aircraft <i
+                                                            data-feather="chevron-down" class="sort-icon"></i></th>
+                                                    <th class="sortable" data-sort="status">Status <i
+                                                            data-feather="chevron-down" class="sort-icon"></i></th>
+                                                    <th class="sortable" data-sort="value">Value <i
+                                                            data-feather="chevron-down" class="sort-icon"></i></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="recent-bookings-table">
+                                                <tr>
+                                                    <td colspan="5" class="text-center">Loading bookings...</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Top Viewed Flights -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h5 class="card-title">Top Viewed Flights</h5>
+                                    <div class="card-actions">
+                                        <a href="/listings.html" class="btn btn-sm btn-outline-primary">
+                                            View All Listings
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Route</th>
+                                                    <th>Departure</th>
+                                                    <th>Flight Type</th>
+                                                    <th>Views</th>
+                                                    <th>Bookings</th>
+                                                    <th>Abandoned</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="top-flights-table">
+                                                <tr>
+                                                    <td colspan="6" class="text-center">Loading top flights...</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Contact Details -->
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h5 class="card-title">Contact Information</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-4 mb-3">
+                                            <h6 class="text-muted mb-2">Phone</h6>
+                                            <p id="contact-phone" class="mb-0">-</p>
+                                        </div>
+                                        <div class="col-md-4 mb-3">
+                                            <h6 class="text-muted mb-2">Email</h6>
+                                            <p id="contact-email" class="mb-0">-</p>
+                                        </div>
+                                        <div class="col-md-4 mb-3">
+                                            <h6 class="text-muted mb-2">Website</h6>
+                                            <p id="contact-website" class="mb-0">-</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="card-footer">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="text-muted">
+                                            <i data-feather="info" style="width: 16px; height: 16px;"></i>
+                                            This information is visible to Private Flights customers
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Core JS -->
+    <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.12.26/bundle/libphonenumber-max.js" defer></script>
+    <script src="/assets/js/utils/phone-number.js" defer></script>
+    <script src="/assets/js/runtime-config.js"></script>
+    <script src="/assets/js/dashboard.js" defer></script>
+    <script src="/assets/js/api-service.js" defer></script>
+
+    <!-- Dashboard Page JS -->
+    <script src="/assets/js/dashboard.page.js" defer></script>
+
+    <script>
+        // Enhanced security - content visibility handled by inline auth script
+        // This script only handles loading states for authenticated users
+        window.addEventListener('load', function () {
+            // Only run if authenticated (should always be true at this point)
+            if (document.documentElement.classList.contains('authenticated')) {
+                document.documentElement.classList.add('page-loaded');
+            }
+        });
+    </script>
+
+    <!-- Index Page JS -->
+    <script src="assets/js/index.js"></script>
+</body>
+
+</html>
